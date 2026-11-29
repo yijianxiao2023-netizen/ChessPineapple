@@ -125,23 +125,24 @@ async function grabFrame(auto = false) {
 }
 
 const watch = { timer: null, sig: null, changed: false, stableTicks: 0 };
-const sigCanvas = new OffscreenCanvas(48, 48);
+const SIG = 96;
+const sigCanvas = new OffscreenCanvas(SIG, SIG);
 const sigCtx = sigCanvas.getContext('2d', { willReadFrequently: true });
 
 function signature() {
   const v = $('video');
   if (!v.videoWidth) return null;
   const r = lastBoard || { x: 0, y: 0, w: v.videoWidth, h: v.videoHeight };
-  sigCtx.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, 48, 48);
-  const d = sigCtx.getImageData(0, 0, 48, 48).data;
-  const g = new Uint8Array(48 * 48);
+  sigCtx.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, SIG, SIG);
+  const d = sigCtx.getImageData(0, 0, SIG, SIG).data;
+  const g = new Uint8Array(SIG * SIG);
   for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
   return g;
 }
 
 function diff(a, b) {
   let n = 0;
-  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 24) n++;
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 16) n++;
   return n / a.length;
 }
 
@@ -155,7 +156,7 @@ function tick() {
   }
   const d = diff(sig, watch.sig);
   watch.sig = sig;
-  if (d > 0.008) {
+  if (d > 0.003) {
     watch.changed = true;
     watch.stableTicks = 0;
   } else if (watch.changed && ++watch.stableTicks >= 1) {
