@@ -41,7 +41,16 @@ async function run(region = null, { auto = false } = {}) {
   scanning = true;
   if (!auto) status('Scanning…');
   try {
-    const res = await scanImage(current, { region });
+    let res = null;
+    if (auto && !region && lastBoard) {
+      const m = lastBoard.w * 0.08;
+      const near = { x: Math.max(0, lastBoard.x - m), y: Math.max(0, lastBoard.y - m), w: 0, h: 0 };
+      near.w = Math.min(current.width, lastBoard.x + lastBoard.w + m) - near.x;
+      near.h = Math.min(current.height, lastBoard.y + lastBoard.h + m) - near.y;
+      res = await scanImage(current, { region: near, fallbackToRegion: false });
+      if (res && Math.abs(res.board.w - lastBoard.w) > lastBoard.w * 0.05) res = null;
+    }
+    if (!res) res = await scanImage(current, { region });
     if (token !== scanToken) return;
     if (!res) {
       if (!auto) {
@@ -163,7 +172,7 @@ function tick() {
     watch.changed = false;
     watch.stableTicks = 0;
     grabFrame(true).then(() => (watch.sig = signature()));
-  } else if (!lastBoard && !watch.changed && ++watch.stableTicks >= 6) {
+  } else if (!lastBoard && !watch.changed && ++watch.stableTicks >= 8) {
     watch.stableTicks = 0;
     grabFrame(true);
   }
@@ -175,7 +184,7 @@ timerWorker.onmessage = tick;
 function startWatching() {
   watch.sig = null;
   watch.changed = false;
-  timerWorker.postMessage(500);
+  timerWorker.postMessage(200);
 }
 
 function stopWatching() {
