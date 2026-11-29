@@ -2,6 +2,7 @@ import { buildFen, problems, uciToSan, isGameOver } from './position.js';
 import { cloudEval, Engine } from './engine.js';
 import { assetUrl } from './assets.js';
 import { eloChoices, engineDifficulties } from './elo.js';
+import { Chess } from '../lib/chess.js';
 
 const $ = (id) => document.getElementById(id);
 const PIECE_FILE = { P: 'wP', N: 'wN', B: 'wB', R: 'wR', Q: 'wQ', K: 'wK', p: 'bP', n: 'bN', b: 'bB', r: 'bR', q: 'bQ', k: 'bK' };
@@ -136,21 +137,21 @@ function diffClass(d) {
   return d >= 7.5 ? 'hard' : d >= 4.5 ? 'mid' : 'easy';
 }
 
-function showLines(fen, result) {
+function showLines(fen, result, given) {
   const ol = $('lines');
   ol.innerHTML = '';
   if (!result || !result.lines.length) return;
   const elo = +settings.elo || 0;
-  let rows;
-  if (elo) {
-    rows = eloChoices(fen, result, elo).slice(0, 3).map((c) => ({ line: c.line, difficulty: c.difficulty, p: c.p }));
-  } else {
+  let rows = given;
+  if (!rows && elo) {
+    rows = eloChoices(fen, result, elo).slice(0, 3).map((c) => ({ line: c.line, uci: c.uci, difficulty: c.difficulty, p: c.p }));
+  } else if (!rows) {
     const diffs = engineDifficulties(fen, result);
     rows = result.lines.slice(0, 3).map((l, i) => ({ line: l, difficulty: diffs[i] }));
   }
   rows.forEach((row, i) => {
     const l = row.line;
-    const sans = uciToSan(fen, l.moves.slice(0, 10)).map((m) => m.san);
+    const sans = uciToSan(fen, (row.pred || l.moves).slice(0, 10)).map((m) => m.san);
     if (i === 0) {
       $('bestmove').textContent = sans[0] || l.moves[0];
       $('bestlabel').textContent = elo ? `Likely move at ${elo}` : 'Best move';
@@ -171,7 +172,9 @@ function showLines(fen, result) {
       else if (k === 0) text += '1… ';
       text += k === 0 ? `<b>${s}</b> ` : `${s} `;
     });
+    if (row.pred) text += row.done ? '' : '<span class="thinking">…</span>';
     pv.innerHTML = text;
+    pv.title = row.pred ? `Likely continuation if both sides play like ${elo}` : 'Engine line (best play for both sides)';
     const meta = document.createElement('span');
     meta.className = 'meta';
     if (row.p !== undefined) meta.append(badge(`${Math.round(row.p * 100)}%`, 'pct'));
@@ -179,9 +182,47 @@ function showLines(fen, result) {
     li.append(ev, pv, meta);
     ol.append(li);
   });
-  $('source').textContent = `${result.source} · depth ${result.depth}` + (elo ? ` · playing like ${elo}` : '');
+  $('source').textContent = `${result.source} · depth ${result.depth}` + (elo ? ` · playing like ${elo} · lines show likely play at ${elo}` : '');
   setEvalBar(result.lines[0]);
   drawBoard(rows.map((r) => r.line));
+  return rows;
+}
+
+async function predictLines(fen, result, rows, elo, token) {
+  const plies = 7;
+  const multiPv = elo < 1200 ? 8 : 6;
+  for (const row of rows) {
+    row.pred = [row.uci];
+    row.done = false;
+  }
+  showLines(fen, result, rows);
+  for (const row of rows) {
+    let ch;
+    try {
+      ch = new Chess(fen);
+      ch.move({ from: row.uci.slice(0, 2), to: row.uci.slice(2, 4), promotion: row.uci[4] });
+    } catch (e) {
+      row.done = true;
+      continue;
+    }
+    for (let k = 1; k < plies; k++) {
+      if (ch.isGameOver()) break;
+      const f = ch.fen();
+      const res = await engine.analyse(f, { movetime: 350, multiPv });
+      if (token !== state.token) return;
+      const pick = eloChoices(f, res, elo)[0];
+      if (!pick) break;
+      try {
+        ch.move({ from: pick.uci.slice(0, 2), to: pick.uci.slice(2, 4), promotion: pick.uci[4] });
+      } catch (e) {
+        break;
+      }
+      row.pred.push(pick.uci);
+      showLines(fen, result, rows);
+    }
+    row.done = true;
+    showLines(fen, result, rows);
+  }
 }
 
 let analyseTimer = null;
@@ -234,9 +275,10 @@ async function analyse(fen) {
     $('bestdiff').textContent = '';
     const final = await engine.analyse(fen, { movetime: settings.movetime, multiPv: elo < 1200 ? 8 : 6 });
     if (token !== state.token || !final.lines.length) return;
-    show(final);
-    const pick = eloChoices(fen, final, elo)[0];
-    if (pick && hooks.onBest) hooks.onBest(pick.uci);
+    shown = final;
+    const rows = showLines(fen, final);
+    if (rows[0] && hooks.onBest) hooks.onBest(rows[0].line.moves[0]);
+    await predictLines(fen, final, rows, elo, token);
     return;
   }
   const cloud = settings.cloud ? cloudEval(fen, 3) : Promise.resolve(null);
