@@ -1,6 +1,6 @@
 import { findBoards } from './detect.js';
 import { classifyBoard, loadModel, TILE } from './classifier.js';
-import { labelsFromProbs, toGrid, guessFlipped } from './position.js';
+import { labelsFromProbs, toGrid, orientation } from './position.js';
 
 function makeCanvas(w, h) {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
@@ -68,10 +68,13 @@ export async function scanImage(img, { region = null, hints = [], fallbackToRegi
   const probs = await classifyBoard(cropBoard(img, board));
   const res = labelsFromProbs(probs);
   const labels = res.map((r) => r.label);
-  const flipped = board.hint ? board.hint === 'black' : guessFlipped(labels);
+  const guess = orientation(labels);
+  const flipped = board.hint ? board.hint === 'black' : guess.flipped;
+  const flipSure = !!board.hint || guess.sure;
   return {
     board,
     flipped,
+    flipSure,
     grid: toGrid(labels, flipped),
     conf: toGrid(res.map((r) => r.conf), flipped),
     shaky: res.filter((r) => r.conf < 0.6).length,

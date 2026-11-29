@@ -22,13 +22,13 @@ export function toGrid(labels, flipped) {
   return g;
 }
 
-export function guessFlipped(labels) {
+export function orientation(labels) {
   const find = (c) => labels.findIndex((l) => l === c);
   const wk = find('K'), bk = find('k');
   if (wk >= 0 && bk >= 0) {
     const wr = Math.floor(wk / 8), br = Math.floor(bk / 8);
-    if (wr < 4 && br >= 4) return true;
-    if (wr >= 4 && br < 4) return false;
+    if (wr < 4 && br >= 4) return { flipped: true, sure: true };
+    if (wr >= 4 && br < 4) return { flipped: false, sure: true };
   }
   let wsum = 0, wn = 0, bsum = 0, bn = 0;
   labels.forEach((l, i) => {
@@ -36,15 +36,22 @@ export function guessFlipped(labels) {
     if (l === 'P') { wsum += r; wn++; }
     if (l === 'p') { bsum += r; bn++; }
   });
-  if (wn && bn) return wsum / wn < bsum / bn;
+  if (wn && bn) {
+    const d = wsum / wn - bsum / bn;
+    return { flipped: d < 0, sure: Math.abs(d) >= 2 };
+  }
   let wAll = 0, bAll = 0, wc = 0, bc = 0;
   labels.forEach((l, i) => {
     if (l === '.') return;
     const r = Math.floor(i / 8);
     if (l === l.toUpperCase()) { wAll += r; wc++; } else { bAll += r; bc++; }
   });
-  if (wc && bc) return wAll / wc < bAll / bc - 1;
-  return false;
+  if (wc && bc) return { flipped: wAll / wc < bAll / bc - 1, sure: false };
+  return { flipped: false, sure: false };
+}
+
+export function guessFlipped(labels) {
+  return orientation(labels).flipped;
 }
 
 export function castling(grid) {

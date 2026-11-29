@@ -13,12 +13,13 @@ export const state = {
   conf: null,
   flipped: false,
   turn: 'w',
+  userFlipped: false,
   editing: false,
   selPiece: 'P',
   token: 0,
 };
 
-export const settings = { movetime: 1500, cloud: true, overlay: true };
+export const settings = { movetime: 1500, cloud: true, overlay: true, turn: 'w' };
 
 const hooks = { onBest: null, onClear: null };
 
@@ -31,16 +32,21 @@ export function status(msg, err = false) {
 async function loadSettings() {
   let s = {};
   try {
-    if (isExt && chrome.storage) s = await chrome.storage.local.get(['movetime', 'cloud', 'overlay']);
+    if (isExt && chrome.storage) s = await chrome.storage.local.get(['movetime', 'cloud', 'overlay', 'turn']);
     else s = JSON.parse(localStorage.getItem('chesspineapple-settings') || '{}');
   } catch (e) {}
   Object.assign(settings, Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)));
+  if (settings.turn !== 'w' && settings.turn !== 'b') settings.turn = 'w';
+  state.turn = settings.turn;
+  $('turn-w').classList.toggle('on', state.turn === 'w');
+  $('turn-b').classList.toggle('on', state.turn === 'b');
   $('movetime').value = String(settings.movetime);
   $('cloud').checked = settings.cloud;
   if ($('overlay')) $('overlay').checked = settings.overlay;
 }
 
 function saveSettings() {
+  settings.turn = state.turn;
   settings.movetime = +$('movetime').value;
   settings.cloud = $('cloud').checked;
   if ($('overlay')) settings.overlay = $('overlay').checked;
@@ -205,9 +211,11 @@ async function analyse(fen) {
 
 export function showResult(res, opts = {}) {
   state.flipped = res.flipped;
+  if (!opts.keepUserFlip) state.userFlipped = false;
   state.grid = res.grid;
   state.conf = res.conf;
-  state.turn = opts.turn || (res.flipped ? 'b' : 'w');
+  state.turn = settings.turn;
+  void opts;
   state.editing = false;
   $('edit').classList.remove('on');
   $('palette').hidden = true;
@@ -243,10 +251,16 @@ export function initUI(opts = {}) {
   Object.assign(hooks, opts);
   loadSettings();
   buildPalette();
-  $('turn-w').addEventListener('click', () => { state.turn = 'w'; refresh(); });
-  $('turn-b').addEventListener('click', () => { state.turn = 'b'; refresh(); });
+  const setTurn = (t) => {
+    state.turn = t;
+    saveSettings();
+    if (state.grid) refresh();
+  };
+  $('turn-w').addEventListener('click', () => setTurn('w'));
+  $('turn-b').addEventListener('click', () => setTurn('b'));
   $('flip').addEventListener('click', () => {
     state.flipped = !state.flipped;
+    state.userFlipped = true;
     state.grid = state.grid.slice().reverse().map((row) => row.slice().reverse());
     if (state.conf) state.conf = state.conf.slice().reverse().map((row) => row.slice().reverse());
     refresh();

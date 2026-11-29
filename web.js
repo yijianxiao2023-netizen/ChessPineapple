@@ -35,22 +35,6 @@ function rotate(grid) {
   return grid.slice().reverse().map((row) => row.slice().reverse());
 }
 
-function whoMoved(prev, next) {
-  let w = 0, b = 0;
-  for (let r = 0; r < 8; r++) {
-    for (let f = 0; f < 8; f++) {
-      const p = next[r][f];
-      if (p !== '.' && p !== prev[r][f]) {
-        if (p === p.toUpperCase()) w++;
-        else b++;
-      }
-    }
-  }
-  if (w && !b) return 'w';
-  if (b && !w) return 'b';
-  return null;
-}
-
 async function run(region = null, { auto = false } = {}) {
   if (!current) return;
   const token = ++scanToken;
@@ -72,15 +56,15 @@ async function run(region = null, { auto = false } = {}) {
     lastBoard = res.board;
     $('empty').hidden = true;
     if (auto && state.grid) {
-      if (res.flipped !== state.flipped) {
+      const keep = state.userFlipped || !res.flipSure;
+      if (keep && res.flipped !== state.flipped) {
         res.grid = rotate(res.grid);
         res.conf = rotate(res.conf);
         res.flipped = state.flipped;
       }
-      if (placement(res.grid) === placement(state.grid)) return;
-      const mover = whoMoved(state.grid, res.grid);
-      showResult(res, { turn: mover ? (mover === 'w' ? 'b' : 'w') : state.turn });
-      if (!res.shaky) status(`Position changed${mover ? ` (${mover === 'w' ? 'White' : 'Black'} moved)` : ''}. Watching for the next move…`);
+      if (placement(res.grid) === placement(state.grid) && res.flipped === state.flipped) return;
+      showResult(res, { keepUserFlip: keep });
+      if (!res.shaky) status('Position changed. Watching for the next move…');
     } else {
       showResult(res);
     }
