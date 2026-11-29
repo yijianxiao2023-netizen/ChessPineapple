@@ -203,11 +203,11 @@ async function analyse(fen) {
   if (shown && shown.lines[0] && hooks.onBest) hooks.onBest(shown.lines[0].moves[0]);
 }
 
-export function showResult(res) {
+export function showResult(res, opts = {}) {
   state.flipped = res.flipped;
   state.grid = res.grid;
   state.conf = res.conf;
-  state.turn = res.flipped ? 'b' : 'w';
+  state.turn = opts.turn || (res.flipped ? 'b' : 'w');
   state.editing = false;
   $('edit').classList.remove('on');
   $('palette').hidden = true;

@@ -29,3 +29,4 @@ main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9
 kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--card); }
 body.web footer { margin-top: 26px; text-align: center; }
 body.web footer a { color: var(--leaf); }
+.autowrap { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }

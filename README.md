@@ -22,7 +22,7 @@ Nothing is uploaded to a ChessPineapple server, because there isn't one. Images 
 
 ## Features
 
-- **Website:** paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>), drag and drop, upload, or **Share screen**, then click **Scan again** whenever the position changes. Drag a box on the picture if it picks the wrong area.
+- **Website:** paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>), drag and drop, upload, or **Share screen**. While sharing, **Auto-scan** watches the board and rescans by itself after each move, and it figures out whose turn it is from which side just moved. You can turn it off and use **Scan again** instead. Drag a box on the picture if it picks the wrong area; auto-scan keeps using that box.
 - **Extension:** click the 🍍 icon or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>. **Select area** lets you drag around a board in a video or photo. The best move is drawn on the page.
 - **Fast analysis:** Lichess cloud eval first, then multi-threaded Stockfish 19, with the top 3 lines and an eval bar.
 - **Fix mistakes:** uncertain squares are outlined in red. Use **Edit** to change any square, **Flip** if the board was upside down, and pick who's to move.
