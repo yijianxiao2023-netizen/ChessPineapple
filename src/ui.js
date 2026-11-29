@@ -1,6 +1,7 @@
 import { buildFen, problems, uciToSan, isGameOver } from './position.js';
 import { cloudEval, Engine } from './engine.js';
 import { assetUrl } from './assets.js';
+import { eloChoices, engineDifficulties } from './elo.js';
 
 const $ = (id) => document.getElementById(id);
 const PIECE_FILE = { P: 'wP', N: 'wN', B: 'wB', R: 'wR', Q: 'wQ', K: 'wK', p: 'bP', n: 'bN', b: 'bB', r: 'bR', q: 'bQ', k: 'bK' };
@@ -19,7 +20,7 @@ export const state = {
   token: 0,
 };
 
-export const settings = { movetime: 1500, cloud: true, overlay: true, turn: 'w' };
+export const settings = { movetime: 1500, cloud: true, overlay: true, turn: 'w', elo: 0 };
 
 const hooks = { onBest: null, onClear: null };
 
@@ -32,7 +33,7 @@ export function status(msg, err = false) {
 async function loadSettings() {
   let s = {};
   try {
-    if (isExt && chrome.storage) s = await chrome.storage.local.get(['movetime', 'cloud', 'overlay', 'turn']);
+    if (isExt && chrome.storage) s = await chrome.storage.local.get(['movetime', 'cloud', 'overlay', 'turn', 'elo']);
     else s = JSON.parse(localStorage.getItem('chesspineapple-settings') || '{}');
   } catch (e) {}
   Object.assign(settings, Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)));
@@ -41,6 +42,7 @@ async function loadSettings() {
   $('turn-w').classList.toggle('on', state.turn === 'w');
   $('turn-b').classList.toggle('on', state.turn === 'b');
   $('movetime').value = String(settings.movetime);
+  $('elo').value = String(+settings.elo || 0);
   $('cloud').checked = settings.cloud;
   if ($('overlay')) $('overlay').checked = settings.overlay;
 }
@@ -48,6 +50,7 @@ async function loadSettings() {
 function saveSettings() {
   settings.turn = state.turn;
   settings.movetime = +$('movetime').value;
+  settings.elo = +$('elo').value || 0;
   settings.cloud = $('cloud').checked;
   if ($('overlay')) settings.overlay = $('overlay').checked;
   try {
@@ -122,13 +125,39 @@ function setEvalBar(l) {
   $('evalbar').classList.toggle('black-better', pct < 50);
 }
 
+function badge(text, cls) {
+  const b = document.createElement('span');
+  b.className = 'badge ' + (cls || '');
+  b.textContent = text;
+  return b;
+}
+
+function diffClass(d) {
+  return d >= 7.5 ? 'hard' : d >= 4.5 ? 'mid' : 'easy';
+}
+
 function showLines(fen, result) {
   const ol = $('lines');
   ol.innerHTML = '';
   if (!result || !result.lines.length) return;
-  result.lines.slice(0, 3).forEach((l, i) => {
+  const elo = +settings.elo || 0;
+  let rows;
+  if (elo) {
+    rows = eloChoices(fen, result, elo).slice(0, 3).map((c) => ({ line: c.line, difficulty: c.difficulty, p: c.p }));
+  } else {
+    const diffs = engineDifficulties(fen, result);
+    rows = result.lines.slice(0, 3).map((l, i) => ({ line: l, difficulty: diffs[i] }));
+  }
+  rows.forEach((row, i) => {
+    const l = row.line;
     const sans = uciToSan(fen, l.moves.slice(0, 10)).map((m) => m.san);
-    if (i === 0) $('bestmove').textContent = sans[0] || l.moves[0];
+    if (i === 0) {
+      $('bestmove').textContent = sans[0] || l.moves[0];
+      $('bestlabel').textContent = elo ? `Likely move at ${elo}` : 'Best move';
+      const fd = $('bestdiff');
+      fd.textContent = `Difficulty to find: ${row.difficulty}/10`;
+      fd.className = 'bestdiff ' + diffClass(row.difficulty);
+    }
     const li = document.createElement('li');
     const ev = document.createElement('span');
     ev.className = 'ev';
@@ -143,12 +172,16 @@ function showLines(fen, result) {
       text += k === 0 ? `<b>${s}</b> ` : `${s} `;
     });
     pv.innerHTML = text;
-    li.append(ev, pv);
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    if (row.p !== undefined) meta.append(badge(`${Math.round(row.p * 100)}%`, 'pct'));
+    meta.append(badge(`${row.difficulty}/10`, diffClass(row.difficulty)));
+    li.append(ev, pv, meta);
     ol.append(li);
   });
-  $('source').textContent = `${result.source} · depth ${result.depth}`;
+  $('source').textContent = `${result.source} · depth ${result.depth}` + (elo ? ` · playing like ${elo}` : '');
   setEvalBar(result.lines[0]);
-  drawBoard(result.lines);
+  drawBoard(rows.map((r) => r.line));
 }
 
 let analyseTimer = null;
@@ -181,18 +214,31 @@ export function refresh() {
     return;
   }
   $('bestmove').textContent = '…';
+  $('bestdiff').textContent = '';
   clearTimeout(analyseTimer);
   analyseTimer = setTimeout(() => analyse(fen), state.editing ? 400 : 0);
 }
 
 async function analyse(fen) {
   const token = ++state.token;
+  const elo = +settings.elo || 0;
   let shown = null;
   const show = (r) => {
     if (token !== state.token) return;
     shown = r;
     showLines(fen, r);
   };
+  if (elo) {
+    $('bestlabel').textContent = `Likely move at ${elo}`;
+    $('bestmove').textContent = '…';
+    $('bestdiff').textContent = '';
+    const final = await engine.analyse(fen, { movetime: settings.movetime, multiPv: elo < 1200 ? 8 : 6 });
+    if (token !== state.token || !final.lines.length) return;
+    show(final);
+    const pick = eloChoices(fen, final, elo)[0];
+    if (pick && hooks.onBest) hooks.onBest(pick.uci);
+    return;
+  }
   const cloud = settings.cloud ? cloudEval(fen, 3) : Promise.resolve(null);
   const local = engine.analyse(fen, {
     movetime: settings.movetime,
@@ -289,7 +335,7 @@ export function initUI(opts = {}) {
     }
     setTimeout(() => ($('copyfen').textContent = 'Copy FEN'), 1200);
   });
-  ['movetime', 'cloud', 'overlay'].forEach((id) => $(id) && $(id).addEventListener('change', () => {
+  ['movetime', 'cloud', 'overlay', 'elo'].forEach((id) => $(id) && $(id).addEventListener('change', () => {
     saveSettings();
     if (id === 'overlay' && !settings.overlay && hooks.onClear) hooks.onClear();
     if (state.grid) refresh();

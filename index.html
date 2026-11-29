@@ -60,10 +60,14 @@
           <button id="flip" title="The board is upside down">Flip</button>
           <button id="edit" title="Fix wrong squares">Edit</button>
         </div>
+        <label class="strength">Strength
+          <select id="elo"><option value="0">Engine (best moves)</option><option value="600">Plays like 600</option><option value="800">Plays like 800</option><option value="1000">Plays like 1000</option><option value="1200">Plays like 1200</option><option value="1400">Plays like 1400</option><option value="1600">Plays like 1600</option><option value="1800">Plays like 1800</option><option value="2000">Plays like 2000</option><option value="2200">Plays like 2200</option><option value="2500">Plays like 2500</option></select>
+        </label>
         <div id="palette" class="palette" hidden></div>
         <div id="warn" class="warn" hidden></div>
         <div id="analysis" class="analysis">
-          <div class="best"><span class="label">Best move</span><span id="bestmove">…</span></div>
+          <div class="best"><span class="label" id="bestlabel">Best move</span><span id="bestmove">…</span></div>
+        <div id="bestdiff" class="bestdiff"></div>
           <ol id="lines" class="lines"></ol>
           <div id="source" class="source"></div>
         </div>

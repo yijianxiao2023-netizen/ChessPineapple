@@ -110,13 +110,14 @@ export class Engine {
     this.send(`position fen ${fen}`);
     const turn = fen.split(' ')[1];
     const lines = [];
+    const firstSeen = {};
     let depth = 0;
     this.busy = true;
     return new Promise((resolve) => {
       const watchdog = setTimeout(() => {
         if (my !== this.gen) return;
         this.restart();
-        resolve({ source: 'Stockfish 19', depth, lines: lines.filter(Boolean) });
+        resolve({ source: 'Stockfish 19', depth, lines: lines.filter(Boolean), firstSeen });
       }, movetime + 5000);
       this.listener = (line) => {
         if (line.startsWith('info') && line.includes(' pv ')) {
@@ -127,12 +128,14 @@ export class Engine {
           if (turn === 'b') v = -v;
           lines[k] = { moves: m[5].trim().split(' '), cp: m[3] === 'cp' ? v : null, mate: m[3] === 'mate' ? v : null, depth: d };
           if (k === 0) depth = d;
-          if (onUpdate) onUpdate({ source: 'Stockfish 19', depth, lines: lines.filter(Boolean) });
+          const mv = lines[k].moves[0];
+          if (firstSeen[mv] === undefined) firstSeen[mv] = d;
+          if (onUpdate) onUpdate({ source: 'Stockfish 19', depth, lines: lines.filter(Boolean), firstSeen });
         } else if (line.startsWith('bestmove')) {
           clearTimeout(watchdog);
           this.busy = false;
           this.listener = null;
-          resolve({ source: 'Stockfish 19', depth, lines: lines.filter(Boolean), bestmove: line.split(' ')[1] });
+          resolve({ source: 'Stockfish 19', depth, lines: lines.filter(Boolean), firstSeen, bestmove: line.split(' ')[1] });
         }
       };
       this.send(`go movetime ${movetime}`);
