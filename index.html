@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChessPineapple – Chess Position Scanner</title>
+  <meta name="description" content="Paste a screenshot or share your screen and ChessPineapple reads the chess position and finds the best move with Stockfish. Free, runs in your browser.">
+  <link rel="icon" href="icons/icon32.png">
+  <script src="coi-serviceworker.js"></script>
+  <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="web.css">
+</head>
+<body class="web">
+  <header>
+    <img src="icons/icon48.png" alt="" width="32" height="32">
+    <h1>ChessPineapple</h1>
+    <span class="tag">chess position scanner</span>
+    <a class="gh" href="https://github.com/yijianxiao2023-netizen/ChessPineapple" target="_blank" rel="noopener">GitHub</a>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="actions web-actions">
+        <button id="capture" class="primary">Share screen</button>
+        <button id="grab" hidden>Scan again</button>
+        <label class="filebtn"><input type="file" id="file" accept="image/*" hidden>Upload image</label>
+        <button id="stop" hidden>Stop sharing</button>
+      </div>
+      <div id="status" class="status">Paste a screenshot (<kbd>Ctrl</kbd>+<kbd>V</kbd>), drop an image here, or share your screen.</div>
+
+      <div id="stage" class="stage">
+        <div id="dropzone" class="dropzone">
+          <div class="dz-inner">
+            <div class="big">📋 Paste, drop, or upload a picture of a chessboard</div>
+            <div class="muted">Screenshots, photos of book diagrams, and video frames all work. Nothing is uploaded: everything runs on your device.</div>
+          </div>
+        </div>
+        <div id="imgwrap" class="imgwrap" hidden>
+          <canvas id="view"></canvas>
+          <div id="boardbox" class="boardbox" hidden></div>
+          <div id="selbox" class="selbox" hidden></div>
+        </div>
+      </div>
+      <p class="muted hint" id="selhint" hidden>Wrong board or nothing found? Drag a box around the board on the picture.</p>
+      <video id="video" playsinline muted hidden></video>
+    </section>
+
+    <section class="right">
+      <section id="result" hidden>
+        <div class="board-wrap">
+          <div id="evalbar" class="evalbar"><div id="evalfill"></div><span id="evaltext"></span></div>
+          <svg id="board" viewBox="0 0 800 800" role="img" aria-label="Detected position"></svg>
+        </div>
+        <div class="controls">
+          <div class="seg" role="radiogroup" aria-label="Side to move">
+            <button id="turn-w" data-turn="w" class="on">White to move</button>
+            <button id="turn-b" data-turn="b">Black to move</button>
+          </div>
+          <button id="flip" title="The board is upside down">Flip</button>
+          <button id="edit" title="Fix wrong squares">Edit</button>
+        </div>
+        <div id="palette" class="palette" hidden></div>
+        <div id="warn" class="warn" hidden></div>
+        <div id="analysis" class="analysis">
+          <div class="best"><span class="label">Best move</span><span id="bestmove">…</span></div>
+          <ol id="lines" class="lines"></ol>
+          <div id="source" class="source"></div>
+        </div>
+        <div class="links">
+          <a id="lichess" href="#" target="_blank" rel="noopener">Open in Lichess</a>
+          <button id="copyfen" class="link">Copy FEN</button>
+        </div>
+        <code id="fen" class="fen"></code>
+      </section>
+      <div id="empty" class="empty muted">The detected position and the best move will appear here.</div>
+
+      <details class="settings">
+        <summary>Settings</summary>
+        <label>Think time
+          <select id="movetime">
+            <option value="700">0.7 s (fast)</option>
+            <option value="1500" selected>1.5 s</option>
+            <option value="3000">3 s</option>
+            <option value="6000">6 s (deep)</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="cloud" checked> Use Lichess cloud analysis when available</label>
+        <p id="engineinfo" class="muted"></p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    Play fair: don't use an engine in games you're playing. · Stockfish 19 (GPLv3) · Pieces: Chessnut (Apache 2.0) ·
+    Also available as a <a href="https://github.com/yijianxiao2023-netizen/ChessPineapple#install-as-a-chrome-extension-free">Chrome extension</a>.
+  </footer>
+
+  <script type="module" src="web.js"></script>
+</body>
+</html>

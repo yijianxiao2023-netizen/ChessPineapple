@@ -1,0 +1,31 @@
+body.web { max-width: 1180px; margin: 0 auto; padding: 18px 20px 30px; }
+body.web header { margin-bottom: 18px; }
+body.web h1 { font-size: 22px; }
+.tag { color: var(--muted); font-size: 13px; }
+.gh { margin-left: auto; color: var(--leaf); }
+main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr); gap: 24px; align-items: start; }
+@media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+.web-actions { grid-template-columns: repeat(4, auto); justify-content: start; }
+@media (max-width: 520px) { .web-actions { grid-template-columns: 1fr 1fr; } }
+.filebtn {
+  border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 7px 10px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.filebtn:hover { border-color: var(--accent); }
+.stage { position: relative; }
+.dropzone {
+  border: 2px dashed var(--line); border-radius: 14px; min-height: 340px; display: grid; place-items: center;
+  text-align: center; padding: 24px; background: var(--card); transition: border-color .15s, background .15s;
+}
+.dropzone.over { border-color: var(--accent); background: var(--warn-bg); }
+.dz-inner .big { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+.imgwrap { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); cursor: crosshair; user-select: none; }
+.imgwrap canvas { display: block; width: 100%; height: auto; }
+.boardbox { position: absolute; border: 3px solid #f2b705; border-radius: 3px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .25); pointer-events: none; }
+.selbox { position: absolute; border: 2px dashed #f2b705; background: rgba(242, 183, 5, .12); pointer-events: none; }
+.hint { margin-top: 6px; }
+.empty { border: 1px dashed var(--line); border-radius: 12px; padding: 40px 20px; text-align: center; }
+#video { display: none; }
+kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--card); }
+body.web footer { margin-top: 26px; text-align: center; }
+body.web footer a { color: var(--leaf); }
