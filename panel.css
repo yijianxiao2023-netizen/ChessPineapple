@@ -106,3 +106,5 @@ footer { margin-top: 14px; font-size: 11.5px; color: var(--muted); }
 .badge.hard { background: rgba(198,40,40,.12); }
 .thinking { color: var(--muted); animation: cpblink 1s infinite; }
 @keyframes cpblink { 50% { opacity: .3; } }
+.strengths { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.strengths .strength { flex-direction: column; align-items: stretch; gap: 3px; margin-top: 0; font-size: 12px; }

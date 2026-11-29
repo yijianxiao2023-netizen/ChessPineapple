@@ -33,9 +33,14 @@
       <button id="edit" title="Fix wrong squares">Edit</button>
     </div>
 
-    <label class="strength">Strength
-          <select id="elo"><option value="0">Engine (best moves)</option><option value="600">Plays like 600</option><option value="800">Plays like 800</option><option value="1000">Plays like 1000</option><option value="1200">Plays like 1200</option><option value="1400">Plays like 1400</option><option value="1600">Plays like 1600</option><option value="1800">Plays like 1800</option><option value="2000">Plays like 2000</option><option value="2200">Plays like 2200</option><option value="2500">Plays like 2500</option></select>
-        </label>
+    <div class="strengths">
+          <label class="strength">You (side to move)
+            <select id="elo"><option value="0">Engine (best moves)</option><option value="600">600</option><option value="800">800</option><option value="1000">1000</option><option value="1200">1200</option><option value="1400">1400</option><option value="1600">1600</option><option value="1800">1800</option><option value="2000">2000</option><option value="2200">2200</option><option value="2500">2500</option></select>
+          </label>
+          <label class="strength">Opponent
+            <select id="oppelo"><option value="-1">Same as you</option><option value="0">Engine (best moves)</option><option value="600">600</option><option value="800">800</option><option value="1000">1000</option><option value="1200">1200</option><option value="1400">1400</option><option value="1600">1600</option><option value="1800">1800</option><option value="2000">2000</option><option value="2200">2200</option><option value="2500">2500</option></select>
+          </label>
+        </div>
         <div id="palette" class="palette" hidden></div>
     <div id="warn" class="warn" hidden></div>
 

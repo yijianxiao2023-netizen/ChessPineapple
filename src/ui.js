@@ -21,7 +21,7 @@ export const state = {
   token: 0,
 };
 
-export const settings = { movetime: 1500, cloud: true, overlay: true, turn: 'w', elo: 0 };
+export const settings = { movetime: 1500, cloud: true, overlay: true, turn: 'w', elo: 0, oppelo: -1 };
 
 const hooks = { onBest: null, onClear: null };
 
@@ -34,7 +34,7 @@ export function status(msg, err = false) {
 async function loadSettings() {
   let s = {};
   try {
-    if (isExt && chrome.storage) s = await chrome.storage.local.get(['movetime', 'cloud', 'overlay', 'turn', 'elo']);
+    if (isExt && chrome.storage) s = await chrome.storage.local.get(['movetime', 'cloud', 'overlay', 'turn', 'elo', 'oppelo']);
     else s = JSON.parse(localStorage.getItem('chesspineapple-settings') || '{}');
   } catch (e) {}
   Object.assign(settings, Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)));
@@ -44,6 +44,7 @@ async function loadSettings() {
   $('turn-b').classList.toggle('on', state.turn === 'b');
   $('movetime').value = String(settings.movetime);
   $('elo').value = String(+settings.elo || 0);
+  $('oppelo').value = String(settings.oppelo === undefined ? -1 : +settings.oppelo);
   $('cloud').checked = settings.cloud;
   if ($('overlay')) $('overlay').checked = settings.overlay;
 }
@@ -52,6 +53,7 @@ function saveSettings() {
   settings.turn = state.turn;
   settings.movetime = +$('movetime').value;
   settings.elo = +$('elo').value || 0;
+  settings.oppelo = +$('oppelo').value;
   settings.cloud = $('cloud').checked;
   if ($('overlay')) settings.overlay = $('overlay').checked;
   try {
@@ -147,7 +149,7 @@ function showLines(fen, result, given) {
     rows = eloChoices(fen, result, elo).slice(0, 3).map((c) => ({ line: c.line, uci: c.uci, difficulty: c.difficulty, p: c.p }));
   } else if (!rows) {
     const diffs = engineDifficulties(fen, result);
-    rows = result.lines.slice(0, 3).map((l, i) => ({ line: l, difficulty: diffs[i] }));
+    rows = result.lines.slice(0, 3).map((l, i) => ({ line: l, uci: l.moves[0], difficulty: diffs[i] }));
   }
   rows.forEach((row, i) => {
     const l = row.line;
@@ -182,15 +184,22 @@ function showLines(fen, result, given) {
     li.append(ev, pv, meta);
     ol.append(li);
   });
-  $('source').textContent = `${result.source} · depth ${result.depth}` + (elo ? ` · playing like ${elo} · lines show likely play at ${elo}` : '');
+  const opp = oppElo();
+  const who = (e) => (e ? e : 'engine');
+  $('source').textContent = `${result.source} · depth ${result.depth}` + (elo || opp ? ` · lines: you ${who(elo)} vs opponent ${who(opp)}` : '');
   setEvalBar(result.lines[0]);
   drawBoard(rows.map((r) => r.line));
   return rows;
 }
 
-async function predictLines(fen, result, rows, elo, token) {
+function oppElo() {
+  const o = settings.oppelo === undefined ? -1 : +settings.oppelo;
+  return o < 0 ? +settings.elo || 0 : o;
+}
+
+async function predictLines(fen, result, rows, myElo, token) {
   const plies = 7;
-  const multiPv = elo < 1200 ? 8 : 6;
+  const opp = oppElo();
   for (const row of rows) {
     row.pred = [row.uci];
     row.done = false;
@@ -208,9 +217,10 @@ async function predictLines(fen, result, rows, elo, token) {
     for (let k = 1; k < plies; k++) {
       if (ch.isGameOver()) break;
       const f = ch.fen();
-      const res = await engine.analyse(f, { movetime: 350, multiPv });
+      const elo = k % 2 === 1 ? opp : myElo;
+      const res = await engine.analyse(f, { movetime: 350, multiPv: elo ? (elo < 1200 ? 8 : 6) : 1 });
       if (token !== state.token) return;
-      const pick = eloChoices(f, res, elo)[0];
+      const pick = elo ? eloChoices(f, res, elo)[0] : res.lines[0] && { uci: res.lines[0].moves[0] };
       if (!pick) break;
       try {
         ch.move({ from: pick.uci.slice(0, 2), to: pick.uci.slice(2, 4), promotion: pick.uci[4] });
@@ -295,6 +305,10 @@ async function analyse(fen) {
   if (token !== state.token) return;
   if ((!shown || shown.source !== 'Lichess cloud' || final.depth > shown.depth) && final.lines.length) show(final);
   if (shown && shown.lines[0] && hooks.onBest) hooks.onBest(shown.lines[0].moves[0]);
+  if (oppElo() && shown && shown.lines.length) {
+    const rows = showLines(fen, shown);
+    await predictLines(fen, shown, rows, 0, token);
+  }
 }
 
 export function showResult(res, opts = {}) {
@@ -377,7 +391,7 @@ export function initUI(opts = {}) {
     }
     setTimeout(() => ($('copyfen').textContent = 'Copy FEN'), 1200);
   });
-  ['movetime', 'cloud', 'overlay', 'elo'].forEach((id) => $(id) && $(id).addEventListener('change', () => {
+  ['movetime', 'cloud', 'overlay', 'elo', 'oppelo'].forEach((id) => $(id) && $(id).addEventListener('change', () => {
     saveSettings();
     if (id === 'overlay' && !settings.overlay && hooks.onClear) hooks.onClear();
     if (state.grid) refresh();
