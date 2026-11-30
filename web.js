@@ -197,7 +197,7 @@ $('capture').addEventListener('click', async () => {
     return;
   }
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 10 }, audio: false });
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false });
   } catch (e) {
     status('Screen sharing was cancelled.');
     return;
@@ -216,9 +216,30 @@ $('capture').addEventListener('click', async () => {
   status($('auto').checked ? 'Sharing. Watching for moves, and it rescans by itself when the board changes.' : 'Sharing. Click <b>Scan again</b> whenever the position changes.');
   await grabFrame();
   startWatching();
+  livePreview();
 });
 
+let liveOn = false;
+function livePreview() {
+  const v = $('video');
+  liveOn = true;
+  const draw = () => {
+    if (!liveOn || !stream) return;
+    if (v.videoWidth) {
+      if (view.width !== v.videoWidth || view.height !== v.videoHeight) {
+        view.width = v.videoWidth;
+        view.height = v.videoHeight;
+      }
+      ctx.drawImage(v, 0, 0);
+    }
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(draw);
+    else requestAnimationFrame(draw);
+  };
+  draw();
+}
+
 function stopShare() {
+  liveOn = false;
   stopWatching();
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
